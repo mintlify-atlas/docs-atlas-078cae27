@@ -1,0 +1,230 @@
+---
+title: "Laravel & PHP: Backend Web Development Stack"
+sidebarTitle: "Backend"
+description: "A deep dive into Sudip Parajuli's Laravel and PHP backend stack — routing, Eloquent ORM, Artisan CLI, API design, and PHP 8.x best practices."
+---
+
+Sudip Parajuli builds production-grade web applications with **Laravel**, PHP's most expressive and feature-rich framework. From RESTful APIs powering Flutter mobile clients to full-stack systems serving thousands of users, Laravel is the backbone of his server-side architecture. His approach emphasises clean service-layer patterns, type-safe PHP 8.x code, and robust API contracts that make applications maintainable and scalable over time.
+
+## Laravel as a Primary Framework
+
+Laravel provides an elegant syntax around the most common tasks in modern web development — routing, authentication, queuing, scheduling, caching, and database abstraction — letting Sudip move fast without sacrificing structure. Its convention-over-configuration philosophy aligns with his preference for readable, predictable codebases that teammates and future contributors can navigate without friction.
+
+<CardGroup cols={2}>
+  <Card title="Routing & Controllers" icon="route">
+    Expressive route definitions in `routes/api.php` and `routes/web.php`, grouped by resource, protected by middleware, and mapped to focused controller methods that each do exactly one thing.
+  </Card>
+  <Card title="Eloquent ORM" icon="database">
+    Laravel's ActiveRecord ORM abstracts raw SQL into expressive model relationships — `hasMany`, `belongsTo`, `morphTo` — with eager loading to eliminate N+1 query problems in production.
+  </Card>
+  <Card title="Artisan CLI" icon="terminal">
+    Custom Artisan commands automate everything from seeding development fixtures to triggering scheduled data-sync jobs, keeping repetitive operational tasks out of application code.
+  </Card>
+  <Card title="API Development" icon="code">
+    JSON APIs secured with Laravel Sanctum for SPA/mobile token auth, versioned under `/api/v1/`, and documented with consistent response envelopes for predictable client integration.
+  </Card>
+</CardGroup>
+
+## Code Examples
+
+<CodeGroup>
+
+```php routes/api.php
+<?php
+
+use App\Http\Controllers\Api\V1\JobController;
+use App\Http\Controllers\Api\V1\AuthController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->group(function () {
+
+    // Public auth routes
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/login',    [AuthController::class, 'login']);
+
+    // Protected routes — require Sanctum token
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::apiResource('jobs', JobController::class);
+        Route::post('/logout', [AuthController::class, 'logout']);
+    });
+});
+```
+
+```php app/Models/Job.php
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Job extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'title',
+        'description',
+        'location',
+        'salary_min',
+        'salary_max',
+        'is_active',
+        'employer_id',
+    ];
+
+    protected $casts = [
+        'is_active'  => 'boolean',
+        'salary_min' => 'integer',
+        'salary_max' => 'integer',
+    ];
+
+    /** The employer who posted this job. */
+    public function employer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'employer_id');
+    }
+
+    /** Applications submitted for this job. */
+    public function applications(): HasMany
+    {
+        return $this->hasMany(Application::class);
+    }
+
+    /** Scope: only active listings. */
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
+    }
+}
+```
+
+```php app/Http/Controllers/Api/V1/JobController.php
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreJobRequest;
+use App\Http\Resources\JobResource;
+use App\Services\JobService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+
+class JobController extends Controller
+{
+    public function __construct(private readonly JobService $jobService) {}
+
+    /** List all active jobs with pagination. */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $jobs = $this->jobService->listActive(
+            perPage: (int) $request->query('per_page', 15),
+            search:  $request->query('search'),
+        );
+
+        return JobResource::collection($jobs);
+    }
+
+    /** Store a newly created job posting. */
+    public function store(StoreJobRequest $request): JsonResponse
+    {
+        $job = $this->jobService->create(
+            $request->user(),
+            $request->validated(),
+        );
+
+        return response()->json(new JobResource($job), 201);
+    }
+}
+```
+
+```bash Artisan Commands
+# Generate a new controller (resource)
+php artisan make:controller Api/V1/JobController --api
+
+# Generate a model with migration, factory, and seeder
+php artisan make:model Job -mfs
+
+# Run a custom scheduled sync command
+php artisan jobs:sync-external-listings --source=linkedin
+
+# Run all pending migrations
+php artisan migrate
+
+# Seed the database with development fixtures
+php artisan db:seed --class=JobSeeder
+
+# Clear and rebuild all caches
+php artisan optimize:clear && php artisan optimize
+```
+
+</CodeGroup>
+
+## PHP 8.x Proficiency
+
+Sudip writes **PHP 8.1+** code throughout his Laravel projects, taking full advantage of the language's modern features to write more expressive and safer applications:
+
+| Feature | Usage |
+|---|---|
+| **Constructor promotion** | Injects services directly in `__construct` parameters |
+| **Named arguments** | Improves readability of complex function calls |
+| **Enums** | Replaces magic strings for status fields (`JobStatus::Active`) |
+| **Readonly properties** | Enforces immutability on value objects and DTOs |
+| **Match expressions** | Replaces verbose `switch` blocks for status mapping |
+| **Fibers** (8.1) | Foundation for async processing patterns |
+| **Union / intersection types** | Strict type declarations on all method signatures |
+
+```php
+<?php
+// PHP 8.x — enum-backed status with match expression
+enum JobStatus: string
+{
+    case Active   = 'active';
+    case Closed   = 'closed';
+    case Draft    = 'draft';
+
+    public function label(): string
+    {
+        return match($this) {
+            JobStatus::Active => 'Accepting Applications',
+            JobStatus::Closed => 'No Longer Accepting',
+            JobStatus::Draft  => 'Not Published',
+        };
+    }
+}
+```
+
+<Tip>
+  **Laravel best practices Sudip follows:** resource controllers mapped strictly to a single model, thin controllers that delegate business logic to dedicated Service classes, Form Requests for all validation, API Resources for all JSON output shaping, and Policy classes for authorisation — keeping each layer focused and independently testable.
+</Tip>
+
+## API Development & Authentication
+
+<Note>
+  Sudip builds JSON APIs using **Laravel Sanctum** for stateless token-based authentication — the standard choice for mobile apps (like the Flutter clients he develops) and single-page applications. Every API response follows a consistent envelope: `data`, `message`, and `meta` keys so clients can handle success and error states predictably. For projects requiring OAuth 2.0 flows, Laravel Passport provides a full-featured authorisation server built on top of the same framework.
+</Note>
+
+```php
+<?php
+// Issuing a Sanctum API token on login
+public function login(LoginRequest $request): JsonResponse
+{
+    $credentials = $request->only('email', 'password');
+
+    if (! Auth::attempt($credentials)) {
+        return response()->json(['message' => 'Invalid credentials.'], 401);
+    }
+
+    /** @var \App\Models\User $user */
+    $user  = Auth::user();
+    $token = $user->createToken('mobile-client')->plainTextToken;
+
+    return response()->json([
+        'data'    => ['token' => $token, 'user' => new UserResource($user)],
+        'message' => 'Login successful.',
+    ]);
+}
+```

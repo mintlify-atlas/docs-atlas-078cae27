@@ -1,0 +1,353 @@
+---
+title: "Flutter & Dart: Cross-Platform Mobile Development"
+sidebarTitle: "Mobile"
+description: "How Sudip Parajuli uses Flutter and Dart to build polished, performant iOS and Android apps from a single codebase — widgets, state, and architecture."
+---
+
+Sudip Parajuli develops **cross-platform mobile applications with Flutter**, Google's open-source UI toolkit powered by the Dart language. Rather than maintaining separate Swift/Kotlin codebases, Flutter compiles a single Dart project to native ARM code for both iOS and Android, sharing business logic, UI components, and navigation while still allowing platform-specific behaviour where it matters. This is his go-to stack when projects at Bitmap I.T. Solution or imploy need rich, native-feeling mobile experiences delivered on a realistic timeline.
+
+## Why Flutter
+
+Flutter's widget-based rendering engine draws every pixel itself — it doesn't rely on platform-native UI components — giving applications a consistent look and feel across both operating systems. Hot reload makes iterating on UI fast, and the growing ecosystem of first-party and community packages covers everything from camera access to push notifications. For Sudip, the biggest win is sharing data models and API service classes between the mobile app and the Laravel backend, removing a whole class of contract mismatches.
+
+<CardGroup cols={2}>
+  <Card title="Widget Tree" icon="layer-group">
+    Everything in Flutter is a widget. Layouts, animations, gestures, and even themes are composed by nesting widgets — making UIs declarative, predictable, and easy to test in isolation.
+  </Card>
+  <Card title="State Management" icon="arrows-rotate">
+    Managing ephemeral and app-level state cleanly is central to Flutter development. Sudip uses Provider, BLoC, and Riverpod depending on project scale and team familiarity.
+  </Card>
+  <Card title="Dart Language" icon="code">
+    Dart is a statically typed, null-safe language that compiles ahead-of-time to native code. Its syntax will feel familiar to anyone with Java, Kotlin, or TypeScript experience.
+  </Card>
+  <Card title="Platform Integration" icon="mobile">
+    Flutter's platform channels bridge Dart code to native iOS/Android APIs — enabling access to device sensors, biometric authentication, file systems, and third-party SDKs.
+  </Card>
+</CardGroup>
+
+## Dart Language & Flutter Widgets
+
+Dart's **sound null safety** (introduced in Dart 2.12) eliminates a whole category of runtime null-pointer crashes. Every variable is non-nullable by default; nullable types are explicitly opted into with `?`. Combined with strong typing and async/await, Dart code reads cleanly while remaining highly performant at runtime.
+
+```dart
+// A reusable JobCard widget — StatelessWidget since it holds no mutable state
+import 'package:flutter/material.dart';
+import '../models/job.dart';
+
+class JobCard extends StatelessWidget {
+  const JobCard({super.key, required this.job, this.onTap});
+
+  final Job job;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      elevation: 2,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(job.title,
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text(job.location,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: Colors.grey[600])),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(Icons.attach_money, size: 16, color: Colors.green),
+                  Text(
+                    '${job.salaryMin}k – ${job.salaryMax}k',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const Spacer(),
+                  Chip(
+                    label: Text(job.status.label),
+                    backgroundColor:
+                        job.isActive ? Colors.green[50] : Colors.grey[200],
+                    labelStyle: TextStyle(
+                      color: job.isActive ? Colors.green[800] : Colors.grey[700],
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
+
+```dart
+// A StatefulWidget example — paginated job list with loading state
+class JobListScreen extends StatefulWidget {
+  const JobListScreen({super.key});
+
+  @override
+  State<JobListScreen> createState() => _JobListScreenState();
+}
+
+class _JobListScreenState extends State<JobListScreen> {
+  final _scrollController = ScrollController();
+  final List<Job> _jobs = [];
+  bool _isLoading = false;
+  int _page = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchJobs();
+    _scrollController.addListener(_onScroll);
+  }
+
+  Future<void> _fetchJobs() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+
+    final newJobs = await JobRepository.instance.fetchActive(page: _page);
+    setState(() {
+      _jobs.addAll(newJobs);
+      _page++;
+      _isLoading = false;
+    });
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.atEdge &&
+        _scrollController.position.pixels != 0) {
+      _fetchJobs();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Open Positions')),
+      body: ListView.builder(
+        controller: _scrollController,
+        itemCount: _jobs.length + (_isLoading ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index == _jobs.length) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return JobCard(job: _jobs[index]);
+        },
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+}
+```
+
+## State Management
+
+Choosing the right state management solution depends on the size of the application, the team's familiarity, and how much of the state needs to be shared across the widget tree.
+
+<Tabs>
+  <Tab title="Provider">
+    **Provider** is Flutter's officially recommended lightweight state management package for small-to-medium apps. It uses `ChangeNotifier` or `ValueNotifier` classes exposed via `ChangeNotifierProvider` in the widget tree.
+
+    ```dart
+    // ChangeNotifier for a simple auth state
+    class AuthNotifier extends ChangeNotifier {
+      User? _currentUser;
+      bool get isAuthenticated => _currentUser != null;
+      User? get currentUser => _currentUser;
+
+      Future<void> login(String email, String password) async {
+        _currentUser = await AuthService.instance.login(email, password);
+        notifyListeners();
+      }
+
+      void logout() {
+        _currentUser = null;
+        notifyListeners();
+      }
+    }
+
+    // In the widget tree
+    // Consumer<AuthNotifier>(
+    //   builder: (context, auth, _) => auth.isAuthenticated
+    //       ? const HomeScreen()
+    //       : const LoginScreen(),
+    // )
+    ```
+  </Tab>
+  <Tab title="BLoC">
+    **BLoC (Business Logic Component)** separates UI from business logic via streams of `Events` and `States`. It works especially well in larger feature teams where contracts between UI and logic need to be explicit and testable.
+
+    ```dart
+    // Events
+    abstract class JobEvent {}
+    class FetchJobsEvent extends JobEvent {
+      final int page;
+      FetchJobsEvent({this.page = 1});
+    }
+
+    // States
+    abstract class JobState {}
+    class JobInitial extends JobState {}
+    class JobLoading extends JobState {}
+    class JobLoaded extends JobState {
+      final List<Job> jobs;
+      JobLoaded(this.jobs);
+    }
+    class JobError extends JobState {
+      final String message;
+      JobError(this.message);
+    }
+
+    // BLoC
+    class JobBloc extends Bloc<JobEvent, JobState> {
+      final JobRepository _repository;
+
+      JobBloc(this._repository) : super(JobInitial()) {
+        on<FetchJobsEvent>((event, emit) async {
+          emit(JobLoading());
+          try {
+            final jobs = await _repository.fetchActive(page: event.page);
+            emit(JobLoaded(jobs));
+          } catch (e) {
+            emit(JobError(e.toString()));
+          }
+        });
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Riverpod">
+    **Riverpod** is a compile-safe, testable evolution of Provider that doesn't rely on the widget tree for dependency lookup. It's well-suited to projects that need fine-grained reactivity and async data fetching with `AsyncNotifier`.
+
+    ```dart
+    // A simple Riverpod provider with async state
+    @riverpod
+    class JobListNotifier extends _$JobListNotifier {
+      @override
+      Future<List<Job>> build() async {
+        return ref.read(jobRepositoryProvider).fetchActive(page: 1);
+      }
+
+      Future<void> refresh() async {
+        state = const AsyncLoading();
+        state = await AsyncValue.guard(
+          () => ref.read(jobRepositoryProvider).fetchActive(page: 1),
+        );
+      }
+    }
+
+    // In a widget
+    // ref.watch(jobListNotifierProvider).when(
+    //   data:    (jobs)  => JobListView(jobs: jobs),
+    //   loading: ()      => const CircularProgressIndicator(),
+    //   error:   (e, st) => ErrorView(message: e.toString()),
+    // )
+    ```
+  </Tab>
+</Tabs>
+
+## Advanced Flutter Architecture
+
+For production-scale projects Sudip follows a **Clean Architecture** approach with feature-first folder organisation:
+
+```
+lib/
+├── core/
+│   ├── constants/
+│   ├── errors/
+│   ├── network/          # Dio client, interceptors
+│   └── utils/
+├── features/
+│   ├── auth/
+│   │   ├── data/         # Repository implementations, API data sources
+│   │   ├── domain/       # Entities, repository interfaces, use-cases
+│   │   └── presentation/ # Screens, widgets, state notifiers / BLoCs
+│   └── jobs/
+│       ├── data/
+│       ├── domain/
+│       └── presentation/
+└── main.dart
+```
+
+This structure means each feature is self-contained — its own data layer talking to the Laravel API, its own domain models independent of any framework, and its own presentation layer. Dependency injection (via `get_it` + `injectable`) wires everything together without the layers knowing about each other directly.
+
+<Tip>
+  **Cross-platform adaptive UI:** Flutter's `Platform.isIOS` / `Platform.isAndroid` flags and the `adaptive_theme` package let you serve platform-appropriate widgets (e.g. `CupertinoNavigationBar` on iOS, `NavigationBar` on Android) from the same codebase. Using `MediaQuery` and `LayoutBuilder` together ensures layouts scale gracefully from compact phones to tablets without separate screen files.
+</Tip>
+
+## pubspec.yaml — Common Dependencies
+
+```yaml
+name: imploy_mobile
+description: Cross-platform job platform app built with Flutter.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Networking
+  dio: ^5.4.0
+  retrofit: ^4.1.0
+
+  # State management
+  flutter_riverpod: ^2.5.1
+  riverpod_annotation: ^2.3.5
+
+  # Dependency injection
+  get_it: ^7.7.0
+  injectable: ^2.4.2
+
+  # Navigation
+  go_router: ^13.2.1
+
+  # Persistence
+  shared_preferences: ^2.2.3
+  flutter_secure_storage: ^9.0.0
+
+  # UI
+  cached_network_image: ^3.3.1
+  shimmer: ^3.0.0
+  gap: ^3.0.1
+
+  # Utilities
+  freezed_annotation: ^2.4.1
+  json_annotation: ^4.9.0
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  build_runner: ^2.4.9
+  freezed: ^2.5.2
+  json_serializable: ^6.8.0
+  injectable_generator: ^2.6.1
+  retrofit_generator: ^8.1.0
+  flutter_lints: ^3.0.2
+```
+
+<Note>
+  Flutter projects targeting both iOS and Android require their respective toolchains — Xcode (macOS) for iOS builds and the Android SDK for Android. The core Dart/Flutter code and all business logic remain completely shared; only the final compilation target differs.
+</Note>

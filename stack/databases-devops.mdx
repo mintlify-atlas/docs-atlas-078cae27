@@ -1,0 +1,253 @@
+---
+title: "MySQL, DevOps & Infrastructure Tools"
+sidebarTitle: "Databases & DevOps"
+description: "How Sudip Parajuli designs MySQL schemas, optimises queries, and deploys Laravel applications — migrations, Nginx, Git workflows, and environment management."
+---
+
+A performant application is only as reliable as the data layer and deployment pipeline beneath it. Sudip Parajuli combines **MySQL** for structured relational data with battle-tested Linux server stacks and Git-driven deployment workflows to keep applications running smoothly in production. From writing expressive Laravel migrations to tuning slow query logs on a live Nginx/MySQL server, the infrastructure side of the stack gets the same attention as the application code itself.
+
+## MySQL & Schema Design
+
+MySQL is Sudip's primary relational database, used across all Laravel web projects and as the backend data store for Flutter mobile apps communicating via API. Schema design decisions — correct normalisation, appropriate data types, and well-placed indexes — are made up front using **Laravel migrations** so that the database structure lives in version control alongside the application code.
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('jobs', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('employer_id')
+                  ->constrained('users')
+                  ->cascadeOnDelete();
+            $table->string('title', 150);
+            $table->text('description');
+            $table->string('location', 100)->nullable();
+            $table->unsignedInteger('salary_min')->nullable();
+            $table->unsignedInteger('salary_max')->nullable();
+            $table->enum('status', ['draft', 'active', 'closed'])
+                  ->default('draft');
+            $table->boolean('is_remote')->default(false);
+            $table->timestamp('published_at')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+
+            // Composite index for common list query: active jobs ordered by date
+            $table->index(['status', 'published_at']);
+            // Full-text index for search
+            $table->fullText(['title', 'description']);
+        });
+
+        Schema::create('applications', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('job_id')
+                  ->constrained()
+                  ->cascadeOnDelete();
+            $table->foreignId('applicant_id')
+                  ->constrained('users')
+                  ->cascadeOnDelete();
+            $table->enum('status', ['pending', 'reviewed', 'accepted', 'rejected'])
+                  ->default('pending');
+            $table->text('cover_letter')->nullable();
+            $table->string('resume_path')->nullable();
+            $table->timestamps();
+
+            // Prevent duplicate applications
+            $table->unique(['job_id', 'applicant_id']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('applications');
+        Schema::dropIfExists('jobs');
+    }
+};
+```
+
+## Database Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Database Design" icon="table">
+    Normalised schemas with proper foreign key constraints, sensible column types (`unsignedInteger` for IDs, `enum` for finite states), soft deletes for recoverable data, and composite indexes aligned to the application's most frequent query patterns.
+  </Card>
+  <Card title="Query Optimisation" icon="magnifying-glass-chart">
+    Slow query logging in development, `EXPLAIN` analysis on hot paths, full-text indexes for search columns, and covering indexes for paginated list queries. Raw `DB::select` is used when Eloquent adds unnecessary overhead.
+  </Card>
+  <Card title="Deployment" icon="rocket">
+    Zero-downtime deployments with `php artisan down --retry=60` maintenance mode, atomic migration runs (`migrate --force`), queue worker restarts via Supervisor, and OPcache resets after code releases.
+  </Card>
+  <Card title="Version Control" icon="code-branch">
+    All schema changes land in timestamped migration files committed to Git. No ad-hoc `ALTER TABLE` in production. Rollback scripts (`down()` methods) are written and tested in staging before every release.
+  </Card>
+</CardGroup>
+
+### Avoiding N+1 Queries with Eager Loading
+
+The N+1 problem is one of the most common performance killers in ORM-backed apps. Laravel's `with()` method solves it by loading related models in a single additional query rather than one per row:
+
+```php
+<?php
+// ❌ N+1 — fires one extra query per job to load the employer
+$jobs = Job::active()->paginate(15);
+foreach ($jobs as $job) {
+    echo $job->employer->name; // query per iteration
+}
+
+// ✅ Eager loading — 2 queries total regardless of page size
+$jobs = Job::with(['employer', 'applications'])
+           ->active()
+           ->latest('published_at')
+           ->paginate(15);
+```
+
+### Transactions for Data Integrity
+
+Operations that touch multiple tables are always wrapped in a database transaction so that a partial failure doesn't leave data in an inconsistent state:
+
+```php
+<?php
+use Illuminate\Support\Facades\DB;
+
+public function hireApplicant(Job $job, Application $application): void
+{
+    DB::transaction(function () use ($job, $application) {
+        $application->update(['status' => 'accepted']);
+
+        // Reject all other applications for this job
+        $job->applications()
+            ->where('id', '!=', $application->id)
+            ->update(['status' => 'rejected']);
+
+        $job->update(['status' => 'closed']);
+
+        // Dispatch notification event
+        event(new ApplicantHired($application));
+    });
+}
+```
+
+```sql
+-- Direct SQL for a reporting query — Eloquent would add unnecessary overhead here
+SELECT
+    e.name                               AS employer,
+    COUNT(j.id)                          AS total_jobs,
+    COUNT(a.id)                          AS total_applications,
+    SUM(a.status = 'accepted')           AS hires
+FROM users e
+INNER JOIN jobs        j ON j.employer_id = e.id
+LEFT  JOIN applications a ON a.job_id     = j.id
+WHERE j.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+GROUP BY e.id
+ORDER BY hires DESC
+LIMIT 20;
+```
+
+## DevOps & Deployment
+
+Laravel applications are typically deployed on a **Linux + Nginx + MySQL + PHP-FPM** stack — commonly referred to as LEMP. Composer manages PHP dependencies, and Git drives code delivery from development through to production.
+
+```bash
+# --- Typical production deployment sequence ---
+
+# 1. Pull latest release from the main branch
+git pull origin main
+
+# 2. Install/update PHP dependencies (no dev packages in prod)
+composer install --no-dev --optimize-autoloader
+
+# 3. Run pending migrations against production DB
+php artisan migrate --force
+
+# 4. Rebuild framework caches for performance
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+php artisan event:cache
+
+# 5. Restart queue workers managed by Supervisor
+php artisan queue:restart
+
+# 6. Bring the app back online (if maintenance mode was used)
+php artisan up
+```
+
+```bash
+# --- Nginx site config for a Laravel app (simplified) ---
+server {
+    listen 80;
+    server_name example.com www.example.com;
+    root /var/www/example/public;
+    index index.php;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass unix:/var/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.(?!well-known).* {
+        deny all;
+    }
+}
+```
+
+## Frequently Asked Questions
+
+<Accordion title="How do you handle database migrations?">
+  Every schema change is expressed as a **Laravel migration file** (`php artisan make:migration`). Migrations are committed to Git alongside application code so the schema history is fully traceable. In CI/CD pipelines, `php artisan migrate --force` runs automatically after each deployment. The `down()` method is always implemented so that any migration can be rolled back cleanly in staging. For destructive changes (dropping columns, renaming tables) a column is first deprecated in application code, deployed, then removed in a follow-up migration once the code change is confirmed stable in production.
+</Accordion>
+
+<Accordion title="What server stack do you deploy Laravel on?">
+  The standard stack is **Ubuntu LTS + Nginx + PHP-FPM 8.2 + MySQL 8.0**. Nginx handles TLS termination and static file serving; PHP-FPM processes PHP requests via a Unix socket for low latency. Supervisor manages persistent processes — queue workers (`php artisan queue:work`) and any custom daemons. Let's Encrypt / Certbot provides free TLS certificates, renewed automatically via cron. For projects with higher traffic, Redis is added as a cache driver and queue backend, and read replicas on MySQL handle reporting queries.
+</Accordion>
+
+<Accordion title="How do you manage app secrets and environment config?">
+  Laravel's `.env` file holds all environment-specific configuration — database credentials, API keys, mail settings, and service tokens. The `.env` file is **never committed to version control** (it is listed in `.gitignore`); instead, a `.env.example` file with placeholder values documents every required variable. On servers, the `.env` file is provisioned manually or via a secrets manager. In application code, all config is accessed through `config()` helpers (e.g. `config('services.stripe.secret')`) rather than `env()` directly, which ensures values are cached correctly by `php artisan config:cache` in production.
+
+  ```bash
+  # Generate a fresh application encryption key
+  php artisan key:generate
+
+  # Confirm which environment the app is running in
+  php artisan env
+  ```
+</Accordion>
+
+<Accordion title="How do you keep queue workers running reliably?">
+  **Supervisor** (a Linux process monitor) is configured to keep `php artisan queue:work` running at all times, automatically restarting it if it crashes. After each deployment, `php artisan queue:restart` signals workers to gracefully finish their current job and restart with the new codebase — preventing stale code from processing new jobs.
+
+  ```ini
+  ; /etc/supervisor/conf.d/laravel-worker.conf
+  [program:laravel-worker]
+  process_name=%(program_name)s_%(process_num)02d
+  command=php /var/www/example/artisan queue:work database --sleep=3 --tries=3 --max-time=3600
+  autostart=true
+  autorestart=true
+  stopasgroup=true
+  killasgroup=true
+  user=www-data
+  numprocs=2
+  redirect_stderr=true
+  stdout_logfile=/var/www/example/storage/logs/worker.log
+  stopwaitsecs=3600
+  ```
+</Accordion>
+
+<Note>
+  **Keeping databases performant in production:** Enable MySQL's slow query log (`long_query_time=1`) and review it weekly. Use `EXPLAIN` on any query showing a full table scan. Add composite indexes that match your `WHERE` + `ORDER BY` column combinations. Schedule `OPTIMIZE TABLE` during off-peak hours for heavily updated tables. Monitor connection pool exhaustion — PHP-FPM's `pm.max_children` and MySQL's `max_connections` must be tuned together to avoid connection saturation under traffic spikes.
+</Note>
+
+<Tip>
+  When using Laravel's Eloquent `paginate()` on a large dataset, add a covering index on the sort column (e.g. `published_at`) so MySQL can satisfy the `ORDER BY` + `LIMIT` from the index alone without a filesort. This can reduce a 500 ms query to under 5 ms on tables with millions of rows.
+</Tip>

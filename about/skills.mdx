@@ -1,0 +1,210 @@
+---
+title: "Skills & Technical Expertise of a Laravel-Flutter Developer"
+sidebarTitle: "Skills"
+description: "Explore Sudip Parajuli's technical skills spanning Laravel, Flutter, PHP, Dart, MySQL, system architecture, and team leadership across full-stack projects."
+---
+
+Sudip Parajuli is a Full Stack Developer specialising in Laravel for the web and Flutter for mobile — a combination that allows him to take a product from database schema to polished cross-platform UI without switching teams. This page breaks down the languages, frameworks, architectural practices, and leadership competencies that define his work.
+
+## Core Competencies
+
+<CardGroup cols={2}>
+  <Card title="Web Development" icon="globe">
+    Designing and shipping production-grade web applications with Laravel, RESTful APIs, MySQL, and modern front-end tooling. Focused on clean architecture, testability, and long-term maintainability.
+  </Card>
+  <Card title="Mobile Development" icon="mobile">
+    Building cross-platform iOS and Android applications with Flutter and Dart. Emphasises performant UI, state management patterns, and tight integration with backend APIs.
+  </Card>
+  <Card title="System Architecture" icon="diagram-project">
+    Architecting full-stack systems that scale — from database normalisation and API contract design through to deployment pipelines. Experience leading architecture decisions at both Bitmap I.T. Solution and imploy.
+  </Card>
+  <Card title="Team Leadership" icon="users">
+    Managing and mentoring engineering teams as Managing Director at Bitmap I.T. Solution and CTO at imploy. Comfortable setting technical direction, running code reviews, and aligning engineering output with business goals.
+  </Card>
+</CardGroup>
+
+## Programming Languages
+
+### PHP — Laravel's Engine
+
+PHP is Sudip's primary server-side language. After years of Laravel-centric development, his PHP fluency covers object-oriented design, dependency injection, service containers, Eloquent ORM, and Artisan console commands. He applies strict typing and PSR standards to keep codebases readable across growing teams.
+
+```php
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Http\Request;
+
+class UserController extends Controller
+{
+    public function index()
+    {
+        return response()->json(User::with('profile')->paginate(20));
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name'  => 'required|string|max:255',
+            'email' => 'required|email|unique:users',
+        ]);
+
+        $user = User::create($validated);
+
+        return response()->json($user, 201);
+    }
+}
+```
+
+### Dart — Flutter's Language
+
+Dart is Sudip's mobile-development language of choice. Strong, statically typed, and async-first, Dart pairs naturally with Flutter's reactive widget model. His Dart proficiency spans null-safety, streams, futures, and advanced generics — all of which are essential when implementing clean, testable Flutter architectures.
+
+```dart
+import 'package:flutter/material.dart';
+
+class UserCard extends StatelessWidget {
+  final String name;
+  final String email;
+
+  const UserCard({super.key, required this.name, required this.email});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: CircleAvatar(child: Text(name[0])),
+        title: Text(name),
+        subtitle: Text(email),
+      ),
+    );
+  }
+}
+```
+
+## Frameworks
+
+<Tabs>
+  <Tab title="Laravel">
+    ### Laravel — Scalable Web Applications
+
+    Laravel is Sudip's go-to framework for every server-side project. Its expressive syntax, built-in authentication scaffolding, Eloquent ORM, and rich ecosystem (Sanctum, Horizon, Telescope) let him move quickly without sacrificing structure. At Bitmap I.T. Solution he has used Laravel to deliver everything from client management portals to multi-tenant SaaS platforms, and at imploy the entire backend API layer is built on Laravel.
+
+    **Typical use cases:**
+    - RESTful and GraphQL API development for mobile and web clients
+    - Multi-tenant SaaS platforms with role-based access control
+    - Background job processing with Laravel Queues and Horizon
+    - Automated task scheduling via the Artisan command scheduler
+
+    **Artisan — Laravel's CLI**
+
+    Artisan accelerates scaffolding and routine tasks significantly:
+
+    ```bash
+    # Generate a resourceful controller
+    php artisan make:controller PostController --resource
+
+    # Create a model with migration and factory in one command
+    php artisan make:model Post -mf
+
+    # Run database migrations
+    php artisan migrate
+
+    # Start the local development server
+    php artisan serve
+    ```
+
+    **Sample Eloquent relationship:**
+
+    ```php
+    // app/Models/Company.php
+    class Company extends Model
+    {
+        public function jobs(): HasMany
+        {
+            return $this->hasMany(Job::class);
+        }
+
+        public function employees(): BelongsToMany
+        {
+            return $this->belongsToMany(User::class, 'company_users')
+                        ->withPivot('role')
+                        ->withTimestamps();
+        }
+    }
+    ```
+  </Tab>
+  <Tab title="Flutter">
+    ### Flutter — Cross-Platform Mobile Apps
+
+    Flutter lets Sudip write a single Dart codebase that compiles to native iOS, Android, and web targets. He focuses on advanced architectural patterns — primarily BLoC and clean architecture layering — to keep large Flutter codebases maintainable as feature sets grow. At imploy, the mobile client is built with Flutter and talks to the Laravel API through a typed repository layer.
+
+    **Typical use cases:**
+    - Employee and employer-facing mobile apps for the imploy platform
+    - Cross-platform tools for Bitmap I.T. Solution clients
+    - Offline-capable apps with local SQLite + remote sync patterns
+    - Custom animated UI components and design-system widgets
+
+    **Sample BLoC event/state pattern:**
+
+    ```dart
+    // bloc/auth_event.dart
+    abstract class AuthEvent {}
+
+    class LoginRequested extends AuthEvent {
+      final String email;
+      final String password;
+      LoginRequested({required this.email, required this.password});
+    }
+
+    // bloc/auth_bloc.dart
+    class AuthBloc extends Bloc<AuthEvent, AuthState> {
+      final AuthRepository _repository;
+
+      AuthBloc(this._repository) : super(AuthInitial()) {
+        on<LoginRequested>(_onLoginRequested);
+      }
+
+      Future<void> _onLoginRequested(
+        LoginRequested event,
+        Emitter<AuthState> emit,
+      ) async {
+        emit(AuthLoading());
+        try {
+          final user = await _repository.login(event.email, event.password);
+          emit(AuthAuthenticated(user));
+        } catch (e) {
+          emit(AuthError(e.toString()));
+        }
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Database & Infrastructure
+
+- **MySQL** — primary relational database; experienced with query optimisation, indexing strategies, and Eloquent migrations
+- **RESTful API design** — versioned endpoints, consistent response envelopes, and token-based authentication via Laravel Sanctum
+- **Queue & job management** — Redis-backed Laravel Horizon for high-throughput background processing
+- **Version control** — Git with feature-branch workflows, pull-request reviews, and semantic commit conventions
+
+## Leadership & Soft Skills
+
+- **Strategic technical planning** — translating product goals into engineering roadmaps with realistic timelines
+- **Code review culture** — establishing review standards that catch defects early and mentor junior engineers
+- **Cross-functional communication** — bridging the gap between non-technical stakeholders and development teams
+- **Agile delivery** — iterative sprint planning with continuous retrospectives and scope management
+- **Mentorship** — growing junior developers into self-sufficient contributors through pair programming and structured feedback
+
+<Tip>
+  Sudip follows a **layered architecture** approach in both Laravel and Flutter projects: thin controllers/widgets delegate to service/use-case classes, which in turn consume repository interfaces. This keeps business logic decoupled from framework internals and dramatically speeds up unit testing and future migrations.
+</Tip>
+
+## Current Learning Focus
+
+<Note>
+  Sudip is actively exploring **AI integrations in web applications** — bringing LLM-powered features (smart search, automated summaries, recommendation engines) into Laravel-backed platforms — and pushing Flutter's capabilities with advanced animation pipelines and modular mono-repo architectures.
+</Note>
