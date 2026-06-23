@@ -1,7 +1,7 @@
 ---
 title: "Skills & Technical Expertise of a Laravel-Flutter Developer"
 sidebarTitle: "Skills"
-description: "Explore Sudip Parajuli's technical skills spanning Laravel, Flutter, PHP, Dart, MySQL, system architecture, and team leadership across full-stack projects."
+description: "Explore Sudip Parajuli's technical skills across Laravel, Flutter, PHP, Dart, MySQL, system architecture, and engineering team leadership."
 ---
 
 Sudip Parajuli is a Full Stack Developer specialising in Laravel for the web and Flutter for mobile — a combination that allows him to take a product from database schema to polished cross-platform UI without switching teams. This page breaks down the languages, frameworks, architectural practices, and leadership competencies that define his work.
@@ -90,12 +90,12 @@ class UserCard extends StatelessWidget {
   <Tab title="Laravel">
     ### Laravel — Scalable Web Applications
 
-    Laravel is Sudip's go-to framework for every server-side project. Its expressive syntax, built-in authentication scaffolding, Eloquent ORM, and rich ecosystem (Sanctum, Horizon, Telescope) let him move quickly without sacrificing structure. At Bitmap I.T. Solution he has used Laravel to deliver everything from client management portals to multi-tenant SaaS platforms, and at imploy the entire backend API layer is built on Laravel.
+    Laravel is Sudip's go-to framework for every server-side project. Its expressive syntax, built-in authentication scaffolding, Eloquent ORM, and rich ecosystem let him move quickly without sacrificing structure. He uses Laravel to build scalable web applications and RESTful APIs across both Bitmap I.T. Solution and imploy.
 
     **Typical use cases:**
-    - RESTful and GraphQL API development for mobile and web clients
-    - Multi-tenant SaaS platforms with role-based access control
-    - Background job processing with Laravel Queues and Horizon
+    - RESTful API development for mobile and web clients
+    - Web application backends with role-based access control
+    - Background job processing with Laravel Queues
     - Automated task scheduling via the Artisan command scheduler
 
     **Artisan — Laravel's CLI**
@@ -139,45 +139,35 @@ class UserCard extends StatelessWidget {
   <Tab title="Flutter">
     ### Flutter — Cross-Platform Mobile Apps
 
-    Flutter lets Sudip write a single Dart codebase that compiles to native iOS, Android, and web targets. He focuses on advanced architectural patterns — primarily BLoC and clean architecture layering — to keep large Flutter codebases maintainable as feature sets grow. At imploy, the mobile client is built with Flutter and talks to the Laravel API through a typed repository layer.
+    Flutter lets Sudip write a single Dart codebase that compiles to native iOS and Android targets. He focuses on advanced architectural patterns to keep Flutter codebases maintainable as feature sets grow, building cross-platform mobile apps for clients at Bitmap I.T. Solution and for the imploy platform.
 
     **Typical use cases:**
-    - Employee and employer-facing mobile apps for the imploy platform
-    - Cross-platform tools for Bitmap I.T. Solution clients
-    - Offline-capable apps with local SQLite + remote sync patterns
-    - Custom animated UI components and design-system widgets
+    - Cross-platform mobile apps for iOS and Android
+    - Custom UI components and design-system widgets
+    - Integration with Laravel REST API backends
+    - Advanced Flutter architectures and state management patterns
 
-    **Sample BLoC event/state pattern:**
+    **Sample Flutter widget with state:**
 
     ```dart
-    // bloc/auth_event.dart
-    abstract class AuthEvent {}
+    // A stateless widget consuming a typed data model
+    import 'package:flutter/material.dart';
 
-    class LoginRequested extends AuthEvent {
-      final String email;
-      final String password;
-      LoginRequested({required this.email, required this.password});
-    }
+    class JobCard extends StatelessWidget {
+      final String title;
+      final String company;
 
-    // bloc/auth_bloc.dart
-    class AuthBloc extends Bloc<AuthEvent, AuthState> {
-      final AuthRepository _repository;
+      const JobCard({super.key, required this.title, required this.company});
 
-      AuthBloc(this._repository) : super(AuthInitial()) {
-        on<LoginRequested>(_onLoginRequested);
-      }
-
-      Future<void> _onLoginRequested(
-        LoginRequested event,
-        Emitter<AuthState> emit,
-      ) async {
-        emit(AuthLoading());
-        try {
-          final user = await _repository.login(event.email, event.password);
-          emit(AuthAuthenticated(user));
-        } catch (e) {
-          emit(AuthError(e.toString()));
-        }
+      @override
+      Widget build(BuildContext context) {
+        return Card(
+          child: ListTile(
+            leading: const Icon(Icons.work_outline),
+            title: Text(title),
+            subtitle: Text(company),
+          ),
+        );
       }
     }
     ```
@@ -187,8 +177,8 @@ class UserCard extends StatelessWidget {
 ## Database & Infrastructure
 
 - **MySQL** — primary relational database; experienced with query optimisation, indexing strategies, and Eloquent migrations
-- **RESTful API design** — versioned endpoints, consistent response envelopes, and token-based authentication via Laravel Sanctum
-- **Queue & job management** — Redis-backed Laravel Horizon for high-throughput background processing
+- **RESTful API design** — versioned endpoints, consistent response envelopes, and token-based authentication
+- **Background job processing** — queue-driven processing for asynchronous tasks in Laravel applications
 - **Version control** — Git with feature-branch workflows, pull-request reviews, and semantic commit conventions
 
 ## Leadership & Soft Skills
@@ -206,5 +196,5 @@ class UserCard extends StatelessWidget {
 ## Current Learning Focus
 
 <Note>
-  Sudip is actively exploring **AI integrations in web applications** — bringing LLM-powered features (smart search, automated summaries, recommendation engines) into Laravel-backed platforms — and pushing Flutter's capabilities with advanced animation pipelines and modular mono-repo architectures.
+  Sudip is actively exploring **AI integrations in web applications** — bringing AI-powered features into Laravel-backed platforms — and pushing Flutter's capabilities with advanced architectures and modular app design.
 </Note>
